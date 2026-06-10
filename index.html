@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canais FAST TV Brasil - Dashboard Pessoal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Logos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- HLS.js Library para reprodução de m3u8 -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        body {
+            background-color: #090a0f;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #111219;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #222533;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+        .channel-card.active {
+            border-color: #3b82f6;
+            background-color: #1e293b;
+        }
+    </style>
+</head>
+<body class="text-gray-100 font-sans antialiased custom-scrollbar">
+
+    <!-- Header / Navbar -->
+    <header class="bg-[#11131e] border-b border-gray-800 px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 sticky top-0 z-50">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/30">
+                <i class="fas fa-tv text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-wide bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">FAST TV BRASIL</h1>
+                <p class="text-xs text-gray-400">Streaming Legal & Pessoal</p>
+            </div>
+        </div>
+        
+        <!-- Search and Add Actions -->
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+            <div class="relative w-full sm:w-64">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
+                    <i class="fas fa-search text-sm"></i>
+                </span>
+                <input type="text" id="searchBar" oninput="filterChannels()" placeholder="Buscar canal brasileiro..." class="w-full bg-[#1b1e2e] text-sm text-gray-200 pl-9 pr-4 py-2 rounded-xl border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors">
+            </div>
+            <button onclick="toggleModal(true)" class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-xl flex items-center gap-2 transition-all shrink-0">
+                <i class="fas fa-plus"></i> <span class="hidden md:inline">Adicionar Canal</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container Layout -->
+    <main class="max-w-[1800px] mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Player & Details Column -->
+        <div class="lg:col-span-2 flex flex-col gap-4">
+            <!-- Video Container aspect-video -->
+            <div class="relative bg-black rounded-2xl overflow-hidden shadow-2xl border border-gray-800 aspect-video group">
+                <video id="videoPlayer" class="w-full h-full object-contain" controls autoplay playsinline></video>
+                
+                <!-- Loading Overlay -->
+                <div id="playerLoader" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center gap-3 transition-opacity duration-300 pointer-events-none opacity-0">
+                    <div class="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-500"></div>
+                    <p class="text-sm text-gray-400">Carregando transmissão ao vivo...</p>
+                </div>
+            </div>
+
+            <!-- Current Channel Info -->
+            <div class="bg-[#11131e] border border-gray-800 rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div class="flex items-center gap-4">
+                    <div id="currentLogo" class="w-14 h-14 bg-[#1b1e2e] rounded-xl flex items-center justify-center text-2xl border border-gray-700 text-blue-400 font-bold shrink-0">
+                        <i class="fas fa-broadcast-tower"></i>
+                    </div>
+                    <div>
+                        <span id="currentCategory" class="text-xs font-semibold uppercase tracking-wider text-blue-500 bg-blue-500/10 px-2.5 py-1 rounded-md">Notícias</span>
+                        <h2 id="currentTitle" class="text-xl font-bold mt-1 text-white">Selecione um Canal</h2>
+                        <p id="currentSource" class="text-xs text-gray-400 mt-0.5 truncate max-w-md">Fonte de transmissão oficial</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 bg-[#1b1e2e] px-3 py-1.5 rounded-xl border border-gray-700 text-xs text-emerald-400 font-medium shrink-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> AO VIVO
+                </div>
+            </div>
+        </div>
+
+        <!-- Channels Guide / List Column -->
+        <div class="bg-[#11131e] border border-gray-800 rounded-2xl p-4 flex flex-col gap-4 h-[calc(100vh-140px)] min-h-[500px] lg:h-auto lg:max-h-[calc(100vh-140px)]">
+            <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider px-2">Guia de Programação</h3>
+            
+            <!-- Category Tabs Selector -->
+            <div class="flex gap-2 overflow-x-auto pb-2 custom-scrollbar shrink-0">
+                <button onclick="changeCategory('Todos')" id="tab-Todos" class="category-tab bg-blue-600 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-all whitespace-nowrap">Todos</button>
+                <button onclick="changeCategory('Notícias')" id="tab-Notícias" class="category-tab bg-[#1b1e2e] hover:bg-gray-800 text-gray-400 text-xs font-semibold px-4 py-2 rounded-xl transition-all whitespace-nowrap">Notícias</button>
+                <button onclick="changeCategory('Cultura')" id="tab-Cultura" class="category-tab bg-[#1b1e2e] hover:bg-gray-800 text-gray-400 text-xs font-semibold px-4 py-2 rounded-xl transition-all whitespace-nowrap">Cultura</button>
+                <button onclick="changeCategory('Informação')" id="tab-Informação" class="category-tab bg-[#1b1e2e] hover:bg-gray-800 text-gray-400 text-xs font-semibold px-4 py-2 rounded-xl transition-all whitespace-nowrap">Informação</button>
+            </div>
+
+            <!-- Channels Grid List -->
+            <div id="channelsContainer" class="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-2 pr-1">
+                <!-- Conteúdo dinâmico injetado via JS -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Custom Channel Modal -->
+    <div id="addModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-[#11131e] border border-gray-800 w-full max-w-md rounded-2xl overflow-hidden p-6 shadow-2xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-white"><i class="fas fa-plus-circle text-blue-500 mr-2"></i>Adicionar Canal Nacional</h3>
+                <button onclick="toggleModal(false)" class="text-gray-400 hover:text-white transition-colors"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            
+            <form id="addChannelForm" onsubmit="handleInitialAdd(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Nome do Canal</label>
+                    <input type="text" id="newChannelName" required placeholder="Ex: Band News, Record Regional" class="w-full bg-[#1b1e2e] text-sm text-gray-200 px-4 py-2.5 rounded-xl border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">URL da Transmissão (.m3u8)</label>
+                    <input type="url" id="newChannelUrl" required placeholder="https://servidor.com/live/playlist.m3u8" class="w-full bg-[#1b1e2e] text-sm text-gray-200 px-4 py-2.5 rounded-xl border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-1.5">Categoria</label>
+                    <select id="newChannelCategory" class="w-full bg-[#1b1e2e] text-sm text-gray-200 px-4 py-2.5 rounded-xl border border-gray-700 focus:outline-none focus:border-blue-500 transition-colors">
+                        <option value="Notícias">Notícias</option>
+                        <option value="Cultura">Cultura</option>
+                        <option value="Informação">Informação</option>
+                    </select>
+                </div>
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="toggleModal(false)" class="w-full bg-gray-800 hover:bg-gray-700 text-gray-300 font-semibold text-sm py-2.5 rounded-xl transition-colors">Cancelar</button>
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm py-2.5 rounded-xl transition-colors">Salvar Canal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Engine JavaScript -->
+    <script>
+        // Canais abertos e institucionais brasileiros com streams estáveis e públicos
+        const defaultChannels = [
+            {
+                id: "tv-brasil",
+                name: "TV Brasil (Nacional)",
+                url: "https://tvbrasil-hls.ebc.com.br/hls/tvbrasil.m3u8",
+                category: "Cultura",
+                icon: "fa-flag"
+            },
+            {
+                id: "record-news",
+                name: "Record News",
+                url: "https://r7-recordnews-01.akamaized.net/hls/live/2042125/recnews_orig/index.m3u8",
+                category: "Notícias",
+                icon: "fa-newspaper"
+            },
+            {
+                id: "tv-senado",
+                name: "TV Senado",
+                url: "https://streaming-tv.senado.leg.br/live/senado/playlist.m3u8",
+                category: "Informação",
+                icon: "fa-landmark"
+            },
+            {
+                id: "tv-camara",
+                name: "TV Câmara",
+                url: "https://streaming-tv.camara.leg.br/live/camara/playlist.m3u8",
+                category: "Informação",
+                icon: "fa-gavel"
+            },
+            {
+                id: "rede-minas",
+                name: "Rede Minas (Cultural)",
+                url: "https://redeminas-hls.prodemge.gov.br/live/redeminas.m3u8",
+                category: "Cultura",
+                icon: "fa-theater-masks"
+            },
+            {
+                id: "tv-alesp",
+                name: "TV ALESP",
+                url: "https://streaming.al.sp.gov.br/hls/tvalesp.m3u8",
+                category: "Informação",
+                icon: "fa-city"
+            }
+        ];
+
+        let channels = [];
+        let currentCategory = "Todos";
+        let activeChannelId = null;
+        let hls = null;
+
+        // Inicializar aplicação
+        window.addEventListener('DOMContentLoaded', () => {
+            loadChannels();
+            renderChannelsList();
+            
+            if (channels.length > 0) {
+                playChannel(channels[0].id);
+            }
+        });
+
+        // Carregar canais do LocalStorage ou usar os padrão do Brasil
+        function loadChannels() {
+            const saved = localStorage.getItem('fast_tv_br_channels');
+            if (saved) {
+                try {
+                    channels = JSON.parse(saved);
+                } catch(e) {
+                    channels = [...defaultChannels];
+                }
+            } else {
+                channels = [...defaultChannels];
+                localStorage.setItem('fast_tv_br_channels', JSON.stringify(channels));
+            }
+        }
+
+        // Renderizar a lista de canais filtrada
+        function renderChannelsList() {
+            const container = document.getElementById('channelsContainer');
+            const searchVal = document.getElementById('searchBar').value.toLowerCase();
+            container.innerHTML = '';
+
+            const filtered = channels.filter(channel => {
+                const matchesCategory = currentCategory === "Todos" || channel.category === currentCategory;
+                const matchesSearch = channel.name.toLowerCase().includes(searchVal);
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-search-minus text-3xl mb-2 block"></i>
+                        <span class="text-xs">Nenhum canal brasileiro encontrado.</span>
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(channel => {
+                const isActive = channel.id === activeChannelId;
+                const card = document.createElement('div');
+                card.className = `channel-card flex items-center gap-3 p-3 rounded-xl border ${isActive ? 'border-blue-500 bg-blue-600/10' : 'border-gray-800 bg-[#161824]'} hover:border-gray-600 cursor-pointer transition-all`;
+                card.setAttribute('onclick', `playChannel('${channel.id}')`);
+                
+                card.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg bg-[#1b1e2e] border border-gray-700 flex items-center justify-center text-gray-400 shrink-0 ${isActive ? 'text-blue-400 border-blue-500/50' : ''}">
+                        <i class="fas ${channel.icon || 'fa-tv'} text-base"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-sm font-semibold text-gray-200 truncate ${isActive ? 'text-blue-400' : ''}">${channel.name}</h4>
+                        <span class="text-[10px] text-gray-500 font-medium block mt-0.5">${channel.category}</span>
+                    </div>
+                    <div class="text-gray-600 text-xs">
+                        <i class="fas fa-chevron-right"></i>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        // Reproduzir canal selecionado
+        function playChannel(id) {
+            const channel = channels.find(c => c.id === id);
+            if (!channel) return;
+
+            activeChannelId = id;
+            
+            document.getElementById('currentTitle').innerText = channel.name;
+            document.getElementById('currentCategory').innerText = channel.category;
+            document.getElementById('currentSource').innerText = channel.url;
+            
+            const currentLogoElement = document.getElementById('currentLogo');
+            currentLogoElement.innerHTML = `<i class="fas ${channel.icon || 'fa-tv'}"></i>`;
+
+            const video = document.getElementById('videoPlayer');
+            const loader = document.getElementById('playerLoader');
+            
+            loader.style.opacity = '1';
+
+            if (hls) {
+                hls.destroy();
+            }
+
+            // Engine de decodificação HLS (.m3u8)
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    enableWorker: true,
+                    lowLatencyMode: true,
+                });
+                hls.loadSource(channel.url);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    video.play().catch(e => console.log("Autoplay bloqueado pelo navegador. Aguardando interação do usuário."));
+                    loader.style.opacity = '0';
+                });
+                hls.on(Hls.Events.ERROR, function (event, data) {
+                    if (data.fatal) {
+                        console.error("Erro na transmissão:", data.type);
+                        loader.style.opacity = '0';
+                    }
+                });
+            } 
+            // Fallback nativo para iOS/Safari
+            else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = channel.url;
+                video.addEventListener('loadedmetadata', () => {
+                    video.play().catch(e => console.log("Autoplay bloqueado."));
+                    loader.style.opacity = '0';
+                });
+            } else {
+                alert("Seu navegador atual não suporta reprodução de fluxos de vídeo HLS (.m3u8).");
+                loader.style.opacity = '0';
+            }
+
+            renderChannelsList();
+        }
+
+        // Filtrar visualização por categorias brasileiras
+        function changeCategory(category) {
+            currentCategory = category;
+            
+            document.querySelectorAll('.category-tab').forEach(tab => {
+                tab.classList.remove('bg-blue-600', 'text-white');
+                tab.classList.add('bg-[#1b1e2e]', 'text-gray-400');
+            });
+
+            const activeTab = document.getElementById(`tab-${category}`);
+            if (activeTab) {
+                activeTab.classList.remove('bg-[#1b1e2e]', 'text-gray-400');
+                activeTab.classList.add('bg-blue-600', 'text-white');
+            }
+
+            renderChannelsList();
+        }
+
+        function filterChannels() {
+            renderChannelsList();
+        }
+
+        function toggleModal(show) {
+            const modal = document.getElementById('addModal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Adicionar novo canal customizado na lista do usuário
+        function handleInitialAdd(e) {
+            e.preventDefault();
+            const name = document.getElementById('newChannelName').value;
+            const url = document.getElementById('newChannelUrl').value;
+            const category = document.getElementById('newChannelCategory').value;
+            const id = 'custom-br-' + Date.now();
+
+            const newChannel = {
+                id: id,
+                name: name,
+                url: url,
+                category: category,
+                icon: "fa-play-circle"
+            };
+
+            channels.push(newChannel);
+            localStorage.setItem('fast_tv_br_channels', JSON.stringify(channels));
+            
+            document.getElementById('addChannelForm').reset();
+            toggleModal(false);
+            
+            renderChannelsList();
+            playChannel(id);
+        }
+    </script>
+</body>
+</html>
